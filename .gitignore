@@ -1,0 +1,6 @@
+models/
+old-ui/
+__pycache__/
+*.pyc
+node_modules/
+.claude/

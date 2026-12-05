@@ -1,0 +1,412 @@
+{
+ "min_words": 50,
+ "max_chars": 2000,
+ "model_name": "Көрсеткіштер моделі (логистикалық регрессия)",
+ "training_date": "2026-12-06",
+ "binary_threshold": 0.5,
+ "uncertainty_policy": {
+  "lower": 0.35,
+  "upper": 0.65,
+  "decided_count": 97,
+  "uncertain_count": 5,
+  "coverage": 0.951
+ },
+ "dataset": {
+  "total": 664,
+  "splits": {
+   "train": 462,
+   "validation": 100,
+   "test": 102
+  }
+ },
+ "metrics": {
+  "support": 102,
+  "accuracy": 0.9608,
+  "macro_f1": 0.9608,
+  "false_positive_rate": 0.0196,
+  "precision_ai": 0.9796,
+  "recall_ai": 0.9412,
+  "roc_auc": 0.9889,
+  "confusion_matrix": [
+   [
+    50,
+    1
+   ],
+   [
+    3,
+    48
+   ]
+  ],
+  "accuracy_95pct_wilson_interval": [
+   0.9035,
+   0.9846
+  ],
+  "false_positive_rate_95pct_wilson_interval": [
+   0.0035,
+   0.103
+  ]
+ },
+ "fresh_test_metrics": {
+  "support": null,
+  "accuracy": null,
+  "macro_f1": null,
+  "false_positive_rate": null
+ },
+ "metrics_by_genre": {
+  "essay": {
+   "support": 6,
+   "accuracy": 1.0,
+   "macro_f1": 1.0
+  },
+  "general": {
+   "support": 92,
+   "accuracy": 0.9565,
+   "macro_f1": 0.9565
+  },
+  "scientific_official": {
+   "support": 4,
+   "accuracy": 1.0,
+   "macro_f1": 1.0
+  }
+ },
+ "validation_models": [
+  {
+   "name": "Көрсеткіштер моделі (тест)",
+   "accuracy": 0.9608,
+   "macro_f1": 0.9608
+  }
+ ],
+ "limitations": [
+  "Модель SANA-v2 корпусында үйретілген: адам мәтіндері негізінен Уикипедия, Абай шығармалары және ресми құжаттар.",
+  "Адам жазған жеке шығармалар («мен» деп жазылған эссе) AI деп қате бағалануы мүмкін.",
+  "AI мәтіндерінің көбі бір генератордан алынған; басқа модельдер жазған мәтінде дәлдік төмен болуы мүмкін.",
+  "Қысқа мәтінде (50 сөзден аз) баға берілмейді; ұзын әрі тұтас үзінді сенімдірек.",
+  "Пайыз — модельдің бағасы, мәтін авторлығының дәлелі емес."
+ ],
+ "hybrid": {
+  "tfidf_weight": null,
+  "metrics_weight": 1.0,
+  "feature_count": 45,
+  "metrics_model_name": "Көрсеткіштер моделі (логистикалық регрессия)",
+  "test": {
+   "tfidf": {
+    "accuracy": null,
+    "macro_f1": null,
+    "roc_auc": null,
+    "false_positive_rate": null
+   },
+   "metrics_model": {
+    "accuracy": 0.9608,
+    "macro_f1": 0.9608,
+    "roc_auc": 0.9889,
+    "false_positive_rate": 0.0196
+   },
+   "hybrid": {
+    "accuracy": 0.9608,
+    "macro_f1": 0.9608,
+    "roc_auc": 0.9889,
+    "false_positive_rate": 0.0196
+   }
+  },
+  "top_indicators": [
+   {
+    "key": "punct",
+    "name": "Тыныс белгілерінің тығыздығы",
+    "human_mean": 29.8351,
+    "ai_mean": 15.7206
+   },
+   {
+    "key": "burst",
+    "name": "Burstiness (вариация коэффициенті)",
+    "human_mean": 0.5619,
+    "ai_mean": 0.2837
+   },
+   {
+    "key": "commas",
+    "name": "Сөйлемдегі үтір саны",
+    "human_mean": 1.3962,
+    "ai_mean": 0.5028
+   },
+   {
+    "key": "sentMean",
+    "name": "Сөйлемнің орташа ұзындығы",
+    "human_mean": 15.0647,
+    "ai_mean": 10.9447
+   },
+   {
+    "key": "char3H",
+    "name": "Таңба 3-грамм энтропиясы",
+    "human_mean": 8.4261,
+    "ai_mean": 8.5763
+   },
+   {
+    "key": "goh",
+    "name": "Goh–Barabási burstiness",
+    "human_mean": -0.3084,
+    "ai_mean": -0.5655
+   },
+   {
+    "key": "clauseLen",
+    "name": "Бір синтаксистік бөлікке келетін сөз",
+    "human_mean": 10.1458,
+    "ai_mean": 8.1221
+   },
+   {
+    "key": "sentStd",
+    "name": "Сөйлем ұзындығының стандартты ауытқуы",
+    "human_mean": 7.95,
+    "ai_mean": 3.0842
+   },
+   {
+    "key": "starts",
+    "name": "Сөйлем басы әртүрлілігі",
+    "human_mean": 0.8726,
+    "ai_mean": 0.9765
+   },
+   {
+    "key": "bi",
+    "name": "Биграмм қайталануы",
+    "human_mean": 0.0268,
+    "ai_mean": 0.0017
+   }
+  ]
+ },
+ "indicator_means": {
+  "N": {
+   "human_mean": 77.1957,
+   "ai_mean": 78.0569
+  },
+  "V": {
+   "human_mean": 65.2598,
+   "ai_mean": 72.8505
+  },
+  "ttr": {
+   "human_mean": 0.8541,
+   "ai_mean": 0.9356
+  },
+  "mattr": {
+   "human_mean": 0.8947,
+   "ai_mean": 0.9644
+  },
+  "rttr": {
+   "human_mean": 7.4061,
+   "ai_mean": 8.2098
+  },
+  "cttr": {
+   "human_mean": 5.2369,
+   "ai_mean": 5.8052
+  },
+  "herdan": {
+   "human_mean": 0.9627,
+   "ai_mean": 0.9846
+  },
+  "hapax": {
+   "human_mean": 0.8776,
+   "ai_mean": 0.941
+  },
+  "mtld": {
+   "human_mean": 192.3743,
+   "ai_mean": 449.9434
+  },
+  "hdd": {
+   "human_mean": 0.9064,
+   "ai_mean": 0.9625
+  },
+  "yule": {
+   "human_mean": 58.8204,
+   "ai_mean": 19.9049
+  },
+  "simpson": {
+   "human_mean": 0.994,
+   "ai_mean": 0.998
+  },
+  "lexEntropy": {
+   "human_mean": 5.8829,
+   "ai_mean": 6.1183
+  },
+  "normEntropy": {
+   "human_mean": 0.9821,
+   "ai_mean": 0.9934
+  },
+  "repeated": {
+   "human_mean": 0.2458,
+   "ai_mean": 0.1187
+  },
+  "stop": {
+   "human_mean": 0.1069,
+   "ai_mean": 0.1199
+  },
+  "wordLen": {
+   "human_mean": 6.6809,
+   "ai_mean": 6.9456
+  },
+  "S": {
+   "human_mean": 6.2491,
+   "ai_mean": 7.2456
+  },
+  "sentMean": {
+   "human_mean": 15.0647,
+   "ai_mean": 10.9447
+  },
+  "sentStd": {
+   "human_mean": 7.95,
+   "ai_mean": 3.0842
+  },
+  "sentVar": {
+   "human_mean": 125.1082,
+   "ai_mean": 10.4687
+  },
+  "sentMin": {
+   "human_mean": 7.1673,
+   "ai_mean": 6.8612
+  },
+  "sentMax": {
+   "human_mean": 26.0534,
+   "ai_mean": 15.5053
+  },
+  "burst": {
+   "human_mean": 0.5619,
+   "ai_mean": 0.2837
+  },
+  "goh": {
+   "human_mean": -0.3084,
+   "ai_mean": -0.5655
+  },
+  "commas": {
+   "human_mean": 1.3962,
+   "ai_mean": 0.5028
+  },
+  "subord": {
+   "human_mean": 0.4963,
+   "ai_mean": 0.3724
+  },
+  "clauseLen": {
+   "human_mean": 10.1458,
+   "ai_mean": 8.1221
+  },
+  "punct": {
+   "human_mean": 29.8351,
+   "ai_mean": 15.7206
+  },
+  "qe": {
+   "human_mean": 0.0133,
+   "ai_mean": 0.003
+  },
+  "starts": {
+   "human_mean": 0.8726,
+   "ai_mean": 0.9765
+  },
+  "discourse": {
+   "human_mean": 2.8325,
+   "ai_mean": 4.5394
+  },
+  "generic": {
+   "human_mean": 0.2484,
+   "ai_mean": 0.6614
+  },
+  "hedge": {
+   "human_mean": 3.8058,
+   "ai_mean": 10.2126
+  },
+  "sg1": {
+   "human_mean": 0.2692,
+   "ai_mean": 0.5448
+  },
+  "pl1": {
+   "human_mean": 0.4495,
+   "ai_mean": 0.2824
+  },
+  "passive": {
+   "human_mean": 15.0444,
+   "ai_mean": 26.6797
+  },
+  "bi": {
+   "human_mean": 0.0268,
+   "ai_mean": 0.0017
+  },
+  "tri": {
+   "human_mean": 0.0076,
+   "ai_mean": 0.0001
+  },
+  "four": {
+   "human_mean": 0.0028,
+   "ai_mean": 0.0
+  },
+  "dupSent": {
+   "human_mean": 0.0178,
+   "ai_mean": 0.0
+  },
+  "patterns": {
+   "human_mean": 0.0314,
+   "ai_mean": 0.0041
+  },
+  "numbers": {
+   "human_mean": 56.9783,
+   "ai_mean": 18.9288
+  },
+  "stats": {
+   "human_mean": 0.1566,
+   "ai_mean": 0.0036
+  },
+  "method": {
+   "human_mean": 3.4738,
+   "ai_mean": 6.8017
+  },
+  "experiment": {
+   "human_mean": 0.0036,
+   "ai_mean": 0.0178
+  },
+  "cites": {
+   "human_mean": 0.0,
+   "ai_mean": 0.0
+  },
+  "refs": {
+   "human_mean": 0.0,
+   "ai_mean": 0.0
+  },
+  "termDensity": {
+   "human_mean": 0.0148,
+   "ai_mean": 0.0138
+  },
+  "termStability": {
+   "human_mean": 0.9359,
+   "ai_mean": 0.9313
+  },
+  "abbr": {
+   "human_mean": 5.9056,
+   "ai_mean": 2.2982
+  },
+  "zipfA": {
+   "human_mean": 0.2525,
+   "ai_mean": 0.1348
+  },
+  "zipfR2": {
+   "human_mean": 0.6257,
+   "ai_mean": 0.4527
+  },
+  "charH": {
+   "human_mean": 4.6597,
+   "ai_mean": 4.5511
+  },
+  "char3H": {
+   "human_mean": 8.4261,
+   "ai_mean": 8.5763
+  },
+  "affix": {
+   "human_mean": 0.7756,
+   "ai_mean": 0.8591
+  },
+  "stemDiv": {
+   "human_mean": 0.7816,
+   "ai_mean": 0.8657
+  },
+  "formsPerStem": {
+   "human_mean": 1.0968,
+   "ai_mean": 1.0824
+  },
+  "caseH": {
+   "human_mean": 2.0173,
+   "ai_mean": 2.0189
+  }
+ }
+}
