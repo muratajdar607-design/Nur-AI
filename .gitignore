@@ -1,6 +1,7 @@
 models/
 old-ui/
+roBertoX/
+.claude/
 __pycache__/
 *.pyc
 node_modules/
-.claude/

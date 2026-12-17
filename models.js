@@ -1,17 +1,15 @@
 /* Модельдік көрсеткіштер: Transformers.js арқылы толығымен браузерде есептеледі. */
 (function () {
 'use strict';
-// Компьютерде (start.bat) модельдер жобаның models/ папкасынан жүктеледі — интернет керек емес.
-// Онлайн нұсқада (Render) models/ жоқ, сондықтан модельдер Hugging Face-тен алынып, браузерде кэштеледі.
+// Кітапхана мен модельдер жобаның lib/ және models/ папкаларынан жүктеледі — интернет керек емес
 const BASE = new URL('.', document.baseURI).href;
-const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const LIB_URL = BASE + 'lib/transformers.min.js';
 let lib = null;
 async function LIBload() {
   if (!lib) {
     lib = await import(LIB_URL);
-    lib.env.allowRemoteModels = !LOCAL;
-    lib.env.allowLocalModels = LOCAL;
+    lib.env.allowRemoteModels = false;
+    lib.env.allowLocalModels = true;
     lib.env.localModelPath = BASE + 'models/';
     lib.env.backends.onnx.wasm.wasmPaths = BASE + 'lib/';
   }
@@ -106,12 +104,11 @@ async function perplexity(result, report) {
 // Сөз таптары, тәуелділік ағашы, лемма: server.py ішіндегі Stanza (қазақша модель)
 const POS_KK = { NOUN: 'зат есім', VERB: 'етістік', ADJ: 'сын есім', ADV: 'үстеу', PRON: 'есімдік', AUX: 'көмекші', ADP: 'шылау', CCONJ: 'жалғаулық', SCONJ: 'жалғаулық', NUM: 'сан есім', PROPN: 'жалқы есім', PART: 'демеулік', DET: 'анықтауыш', INTJ: 'одағай', X: 'басқа', SYM: 'таңба' };
 async function syntax(result, report) {
-  if (!LOCAL) throw new Error('онлайн нұсқада жоқ — компьютерде start.bat арқылы ашыңыз');
   report('Stanza талдап жатыр…');
   const res = await fetch('api/parse', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sentences: result.sentences }) });
   const data = await res.json().catch(() => ({ error: 'сервер жауабы түсініксіз' }));
-  if (!res.ok) throw new Error(res.status === 404 || res.status === 405 || res.status === 501 ? 'сайтты start.bat арқылы ашыңыз' : data.error);
+  if (!res.ok) throw new Error(res.status === 404 || res.status === 501 ? 'сайтты start.bat арқылы ашыңыз' : data.error);
   const pos = Object.entries(data.posDist).slice(0, 5)
     .map(([t, p]) => `${POS_KK[t] || t} ${Math.round(p * 100)}%`).join(' · ') || null;
   return { pos, posEntropy: data.posEntropy, depth: data.depth, lemma: data.lemma };

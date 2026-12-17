@@ -1,4 +1,4 @@
-"""Сайтқа арналған деректер: data/info.json және data/examples.json.
+"""Сайтқа арналған деректер: data/info.json, data/examples.json және data/stele.json.
 
 Модельді өзгертпейді: classifier.js-тегі бар модельмен SANA-v2 тест сплитін бағалап,
 сайттағы сандарды (дәлдік, F1, қателер матрицасы т.б.) есептейді.
@@ -107,6 +107,16 @@ info = {
         'top_indicators': [{'key': k, 'name': names.get(k, k), **means.get(k, {'human_mean': None, 'ai_mean': None})} for k, _ in top],
     },
     'indicator_means': means,
+    # Сахнаға арналған: әр тест мәтінінің белгісі мен бағасы [0 адам | 1 AI, ұпай]; жиындардағы адам/AI саны
+    'test_points': [[int(r.label), round(v, 4)] for r, v in zip(test, scores)],
+    'split_labels': {s: [int(((df.split == s) & (df.label == l)).sum()) for l in (0, 1)] for s in ('train', 'validation', 'test')},
+}
+
+# Сахнадағы тас мәтіндері: бір тақырыптағы адам мен AI нұсқасы
+by_id = {r.id: r for r in df.itertuples()}
+stele = {
+    'human': {'text': by_id['human-abai-word-01'].text, 'author': 'Абай Құнанбайұлы', 'title': 'Бірінші сөз'},
+    'ai': {'text': by_id['ai-abai-word-01'].text, 'author': 'AI', 'title': 'Бірінші сөз тақырыбына жазылған мәтін'},
 }
 
 # Мысалдар: тест сплитіндегі эссе мен жалпы мәтіндер
@@ -122,5 +132,6 @@ for r in test:
 (ROOT / 'data').mkdir(exist_ok=True)
 (ROOT / 'data/info.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8')
 (ROOT / 'data/examples.json').write_text(json.dumps({'examples': examples}, ensure_ascii=False, indent=1), encoding='utf-8')
+(ROOT / 'data/stele.json').write_text(json.dumps(stele, ensure_ascii=False, indent=1), encoding='utf-8')
 print({k: m[k] for k in ('accuracy', 'macro_f1', 'false_positive_rate', 'confusion_matrix')}, 'uncertain', uncertain,
       'examples', len(examples), by_genre)

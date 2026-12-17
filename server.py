@@ -1,10 +1,10 @@
-"""SANA жергілікті сервері: python server.py  →  http://localhost:8765
+"""Nur AI жергілікті сервері: python server.py  →  http://localhost:8765
 
 - Сайт файлдарын (html/js/css) браузер кэштемейді, сондықтан жаңартудан кейін ескі нұсқа ашылмайды.
 - POST /api/parse — Stanza (қазақша KTB моделі, models/stanza) арқылы сөз таптары,
   тәуелділік ағашы және лемма есептеледі. Stanza орнатылмаса, қалған сайт бәрібір жұмыс істейді.
 """
-import collections, functools, http.server, json, math, sys, threading, webbrowser
+import collections, functools, http.server, json, math, socket, sys, threading, time, urllib.request, webbrowser
 from pathlib import Path
 
 PORT = int(next((a for a in sys.argv[1:] if a.isdigit()), 8765))
@@ -111,14 +111,55 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    """Порт тек бір серверге тиесілі. Әйтпесе Windows екі серверге бір портты береді де,
+    браузерге басқа жобаның (AIDAR, SANA) беті ашылуы мүмкін."""
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def open_site(port):
+    # ?t=… — браузер жадындағы ескі бет емес, жаңасы ашылуы үшін
+    if '--no-browser' not in sys.argv:
+        webbrowser.open(f'http://localhost:{port}/?t={int(time.time())}')
+
+
+def nur_ai_running(port):
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=3) as r:
+            return '<title>Nur AI' in r.read(4000).decode('utf-8', 'replace')
+    except (OSError, ValueError):
+        return False
+
+
+def start_server():
+    """PORT бос болса — сонда; онда Nur AI тұрса — соны ашамыз; басқа сайт тұрса — келесі бос порт."""
+    for port in range(PORT, PORT + 20):
+        try:
+            return Server(('127.0.0.1', port), functools.partial(Handler, directory=str(ROOT)))
+        except OSError:
+            if nur_ai_running(port):
+                print(f'Nur AI бұрыннан қосулы: http://localhost:{port}', flush=True)
+                open_site(port)
+                return None
+            print(f'{port} портын басқа бағдарлама алып тұр, келесісін қолданамын.', flush=True)
+    sys.exit('Бос порт табылмады.')
+
+
 if __name__ == '__main__':
     # Windows консолі (cp1251) қазақ әріптерінде құламауы үшін
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), functools.partial(Handler, directory=str(ROOT)))
-    url = f'http://localhost:{PORT}'
-    print(f'SANA іске қосылды: {url}  (тоқтату: Ctrl+C)', flush=True)
-    if '--no-browser' not in sys.argv:
-        webbrowser.open(url)
+    server = start_server()
+    if server is None:
+        sys.exit()
+    port = server.server_address[1]
+    url = f'http://localhost:{port}'
+    print(f'Nur AI іске қосылды: {url}  (тоқтату: Ctrl+C)', flush=True)
+    open_site(port)
     # Stanza-ны алдын ала жүктеу: бірінші талдау тезірек болады
     def preload():
         try:

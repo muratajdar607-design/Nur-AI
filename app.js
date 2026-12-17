@@ -4,6 +4,8 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const { analyze, assess, METRICS } = SANA;
+// Сахна жүктелмесе де детектор жұмыс істей береді
+const NUR = window.NUR || { available: false, init: async () => false, setText() {}, scan: async () => {}, result() {}, clear() {}, refresh() {} };
 
 // ── Пішімдеу ──
 const thin = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');  // «2 000», жолға бөлінбейді
@@ -11,7 +13,9 @@ const pct = v => v === null || v === undefined || !Number.isFinite(v) ? '—' : 
 const num = v => v === null || v === undefined ? '—' : typeof v === 'string' ? v :
   !Number.isFinite(v) ? '—' : Number.isInteger(v) ? thin(v) : Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(3);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6.5 12.5 3.5 3.5 7.5-8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const root = document.documentElement;
 
 // ── Деректер: API → жергілікті файл → mock ──
 const MOCK_INFO = {
@@ -34,39 +38,24 @@ async function getJSON(...urls) {
 }
 let INFO = MOCK_INFO, EXAMPLES = [];
 
-// ── Қойындылар ──
-const tabs = $$('.tab');
-function route() {
-  const id = location.hash === '#model' ? 'model' : 'check';
-  tabs.forEach(t => {
-    const on = t.getAttribute('aria-controls') === id;
-    t.setAttribute('aria-selected', on);
-    t.tabIndex = on ? 0 : -1;
-  });
-  $('#check').hidden = id !== 'check';
-  $('#model').hidden = id !== 'model';
-  return id;
+// ── Бет ішіндегі жылжу ──
+function go(target, focus) {
+  const y = Math.max(0, target.getBoundingClientRect().top + scrollY - (target.id === 'detector' ? Math.max(84, (innerHeight - target.offsetHeight) / 2) : 0));
+  const far = Math.abs(y - scrollY) > innerHeight * 3;
+  scrollTo({ top: y, behavior: reduced || far ? 'auto' : 'smooth' });
+  if (focus) focus.focus({ preventScroll: true });
 }
-let current = route();
-addEventListener('hashchange', () => {
-  const was = current;
-  current = route();
-  if (current !== was) scrollTo(0, 0);
-  observeAll();
-});
-$('.tabs').addEventListener('keydown', e => {
-  const i = tabs.indexOf(document.activeElement);
-  if (i < 0) return;
-  const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
-  if (next === undefined) return;
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const t = document.querySelector(a.getAttribute('href'));
+  if (!t) return;
   e.preventDefault();
-  tabs[next].focus();
-  location.hash = tabs[next].getAttribute('href');
+  history.pushState(null, '', a.getAttribute('href'));
+  if (a.hasAttribute('data-focus-input')) go($('#detector'), matchMedia('(pointer: fine)').matches ? $('#text') : null);
+  else { go(t); if (a.classList.contains('skip-link')) $('#text').focus({ preventScroll: true }); }
 });
-$$('[data-focus-input]').forEach(a => a.addEventListener('click', () => setTimeout(() => {
-  $('#detector').scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
-  $('#text').focus({ preventScroll: true });
-}, 0)));
+addEventListener('popstate', () => { const t = location.hash.length > 1 && document.querySelector(location.hash); go(t || $('#top')); });
 
 // ── Санауыш және батырма ──
 const text = $('#text'), btn = $('#check-btn'), hint = $('#hint');
@@ -80,9 +69,12 @@ function updateCounter() {
   hint.classList.toggle('ready', ok);
   btn.disabled = !ok || busy;
 }
-text.addEventListener('input', () => { hideResult(); $('#source').hidden = true; updateCounter(); });
+let stoneTimer = 0;                                          // теріп жатқанда тас өседі
+const sentences = t => SANA.splitSentences(t).map(s => ({ text: s, n: SANA.tokenize(s).length }));
+function feedStone(ms) { clearTimeout(stoneTimer); stoneTimer = setTimeout(() => NUR.setText(sentences(text.value)), ms); }
+text.addEventListener('input', () => { hideResult(); $('#source').hidden = true; updateCounter(); feedStone(110); });
 text.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !btn.disabled) { e.preventDefault(); check(); } });
-$('#clear').addEventListener('click', () => { text.value = ''; hideResult(); $('#source').hidden = true; showError(''); updateCounter(); text.focus(); });
+$('#clear').addEventListener('click', () => { text.value = ''; hideResult(); $('#source').hidden = true; showError(''); updateCounter(); feedStone(0); text.focus(); });
 function setText(value, source) {
   text.value = value;
   hideResult();
@@ -90,6 +82,7 @@ function setText(value, source) {
   $('#source').textContent = source || '';
   $('#source').hidden = !source;
   updateCounter();
+  feedStone(0);
 }
 function showError(msg) { $('#error').textContent = msg; $('#error').hidden = !msg; }
 
@@ -196,7 +189,7 @@ function predictLocal(t) {
     score_note: 'Пайыз — модельдің бағасы; мәтіннің нақты авторын дәлелдемейді.',
     word_count: words(t), char_count: t.length, elapsed_ms: Math.round(performance.now() - t0), warnings,
     components: {
-      tfidf: { name: 'TF-IDF', weight: INFO.hybrid.tfidf_weight, ai_score: null },
+      tfidf: { name: 'XLM-RoBERTa', weight: INFO.hybrid.tfidf_weight, ai_score: null },
       metrics: { name: 'Көрсеткіштер моделі', weight: INFO.hybrid.metrics_weight, ai_score: s },
     },
     indicators,
@@ -211,7 +204,7 @@ async function check() {
   btn.querySelector('.btn-label').textContent = 'Талдап жатыр…';
   $('#detector').classList.add('is-loading');
   showError('');
-  await new Promise(r => setTimeout(r, reduced ? 0 : 450));
+  if (NUR.available && !reduced) await NUR.scan(1600); else await wait(reduced ? 0 : 450);
   const res = predictLocal(text.value);
   busy = false;
   btn.classList.remove('is-loading');
@@ -230,7 +223,7 @@ btn.addEventListener('click', check);
 
 // ── Нәтиже ──
 const VERDICT = { ai: 'AI-ға көбірек ұқсайды', human: 'Адамға көбірек ұқсайды', uncertain: 'Бірмәнді емес' };
-function hideResult() { $('#result-section').hidden = true; prediction = null; analysis = null; }
+function hideResult() { if ($('#result-section').hidden) return; $('#result-section').hidden = true; prediction = null; analysis = null; NUR.clear(); }
 function countUp(node, to, fmt, ms) {
   if (reduced || !Number.isFinite(to)) { node.textContent = fmt(to); return; }
   const t0 = performance.now();
@@ -245,37 +238,26 @@ const later = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
 function renderResult(r) {
   const sec = $('#result-section'), card = $('#result');
   sec.hidden = false;
-  [card, ...card.querySelectorAll('.result-left, .result-score, .components, .indicators')].forEach(n => { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; });
+  [...card.children].forEach(n => { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; });
   card.dataset.verdict = r.label;
   $('#result-tag').textContent = 'Талдау аяқталды';
-  $('#result-tag').className = 'tag done';
   $('#verdict').textContent = VERDICT[r.label];
   $('#explanation').textContent = r.explanation;
   $('#leg-ai').textContent = pct(r.ai_score);
   $('#leg-human').textContent = pct(r.human_score);
-  $('#bar-ai').style.width = '0'; $('#bar-human').style.width = '0';
-  later(() => {
-    $('#bar-ai').style.width = r.ai_score * 100 + '%';
-    $('#bar-human').style.width = r.human_score * 100 + '%';
-  });
-  countUp($('#score'), r.ai_score, pct, 1100);
+  $('#meter-pin').style.setProperty('--p', '50%');
+  later(() => $('#meter-pin').style.setProperty('--p', r.ai_score * 100 + '%'));
+  countUp($('#score'), r.ai_score, pct, 1400);
+  NUR.result(r.ai_score, r.label);
   $('#score-note').textContent = r.score_note;
   $('#warnings').replaceChildren(...r.warnings.map(w => el('li', '', w)));
   $('#warnings').hidden = !r.warnings.length;
-  $('#components').replaceChildren(...Object.values(r.components).map(c => {
-    const row = el('div', 'comp-row'), name = el('div', '', c.name), bar = el('div', 'comp-bar'), fill = el('i');
-    name.append(el('small', '', `салмақ ${pct(c.weight)}`));
-    bar.append(fill);
-    later(() => { fill.style.width = (c.ai_score ?? 0) * 100 + '%'; });
-    row.append(name, bar, el('div', 'num', `AI ${pct(c.ai_score)}`));
-    return row;
-  }));
   $('#indicators').open = false;
   $('#ind-search').value = '';
   renderIndicators();
   $('#foot-size').textContent = `${thin(r.word_count)} сөз · ${thin(r.char_count)} таңба`;
   $('#foot-time').textContent = `${thin(r.elapsed_ms)} мс`;
-  setTimeout(() => sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), reduced ? 0 : 120);
+  setTimeout(() => go(sec), reduced ? 0 : 60);
 }
 
 const MODEL_OF = { paraSim: 'embeddings', sentSim: 'embeddings', coherence: 'embeddings', ppl: 'perplexity', nll: 'perplexity', ll: 'perplexity', pplCv: 'perplexity', pos: 'syntax', posEntropy: 'syntax', depth: 'syntax', lemma: 'syntax' };
@@ -334,7 +316,7 @@ $('#indicators').addEventListener('toggle', async () => {
 $('#download').addEventListener('click', () => {
   if (!prediction) return;
   const blob = new Blob([JSON.stringify({ text: text.value, ...prediction }, null, 2)], { type: 'application/json' });
-  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'sana-result.json'; a.click();
+  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'nur-ai-result.json'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
@@ -348,7 +330,12 @@ function fillInfo() {
   $('[data-stat="accuracy"]').textContent = pct(m.accuracy);
   $('[data-stat="total"]').textContent = INFO.dataset.total ? thin(INFO.dataset.total) : '—';
   $('[data-stat="features"]').textContent = h.feature_count || '—';
-  $$('[data-rep]').forEach(n => n.style.setProperty('--w', ((m[n.dataset.rep] || 0) * 100).toFixed(1) + '%'));
+  const RANGE = { accuracy: m.accuracy_95pct_wilson_interval, false_positive_rate: m.false_positive_rate_95pct_wilson_interval };
+  $$('[data-range]').forEach(n => {
+    const iv = RANGE[n.dataset.range];
+    n.style.setProperty('--v', (m[n.dataset.range] || 0) * 100 + '%');
+    if (iv && iv[1]) { n.style.setProperty('--a', iv[0] * 100 + '%'); n.style.setProperty('--b', iv[1] * 100 + '%'); }
+  });
 
   $('#model-sub').textContent = `Модель: ${INFO.model_name} · Үйретілген күні: ${INFO.training_date} · Тест жиыны: ${m.support ? thin(m.support) + ' мәтін' : '—'}`;
   $$('[data-count]').forEach(n => { n.dataset.value = m[n.dataset.count] ?? ''; n.textContent = pct(m[n.dataset.count]); });
@@ -374,7 +361,7 @@ function fillInfo() {
   }));
 
   const cols = ['accuracy', 'macro_f1', 'roc_auc', 'false_positive_rate'];
-  const hrows = [['TF-IDF', h.test.tfidf], [h.metrics_model_name || 'Көрсеткіштер моделі', h.test.metrics_model], ['Гибрид', h.test.hybrid]];
+  const hrows = [['XLM-RoBERTa', h.test.tfidf], [h.metrics_model_name || 'Көрсеткіштер моделі', h.test.metrics_model], ['Гибрид', h.test.hybrid]];
   const best = cols.map(c => {
     const vals = hrows.map(([, r]) => r && r[c]).filter(v => Number.isFinite(v));
     return vals.length ? (c === 'false_positive_rate' ? Math.min(...vals) : Math.max(...vals)) : null;
@@ -406,115 +393,99 @@ function fillInfo() {
   $$('[data-cm]').forEach(n => {
     const [r, c] = n.dataset.cm.split(',').map(Number), v = cm[r][c], share = rowsum[r] ? v / rowsum[r] : 0;
     n.textContent = v;
-    n.style.background = r === c ? `rgb(0 112 60 / ${0.06 + share * 0.2})` : `rgb(232 163 23 / ${0.08 + share * 0.5})`;
+    n.style.background = r ? `rgb(12 90 153 / ${0.10 + share * 0.34})` : `rgb(201 100 20 / ${0.10 + share * 0.34})`;
   });
+  const wrong = cm[0][1] + cm[1][0];
+  $('#step-fit').textContent = thin(INFO.dataset.splits.train + INFO.dataset.splits.validation);
+  $('#step-test').textContent = thin(INFO.dataset.splits.test);
+  $('#step-errors').textContent = wrong === 4 ? 'Төртеуінде' : `${thin(wrong)} мәтінде`;
+  $('#step-indicators').replaceChildren(...['sentStd', 'commas', 'punct'].filter(k => (INFO.indicator_means || {})[k]).map(k => {
+    const v = INFO.indicator_means[k], tr = el('tr'), f = x => x >= 10 ? x.toFixed(1) : x.toFixed(2);
+    tr.append(el('td', '', METRICS.find(x => x.key === k).name), el('td', 'warm', f(v.human_mean)), el('td', 'cold', f(v.ai_mean)));
+    return tr;
+  }));
   $('#limits').replaceChildren(...(INFO.limitations || []).map((t, i) => { const li = el('li', '', t); li.style.setProperty('--n', i); return li; }));
 }
 
-// ── Иллюстрациялар ──
-function fillMarquee() {
-  const groups = { lex: ['Лексика', 'Қайталану', 'Терминология'], sent: ['Сөйлем ұзындығы', 'Синтаксис', 'Жазу стилі'], struct: ['Статистикалық құрылым', 'Морфология', 'Логикалық байланыс', 'Ғылыми мазмұн'] };
-  $$('.mq-track').forEach((track, i) => {
-    const names = METRICS.filter(m => groups[track.dataset.group].includes(m.cat)).map(m => m.name.replace(/\s*\(.*\)$/, ''));
-    const make = () => names.map(n => { const p = el('div', 'mq-pill'); p.innerHTML = CHECK_SVG; p.append(n); return p; });
-    track.replaceChildren(...make(), ...make());
-    track.style.setProperty('--dur', [34, 44, 39][i] + 's');
+// ── Беттің қозғалысы: мәтін жарықпен ашылады, қадамдар сахнамен бірге ауысады ──
+function splitText() {
+  $$('.lit').forEach(n => {
+    const w = n.textContent.trim().split(/\s+/);
+    n.replaceChildren(...w.flatMap((x, i) => { const s = el('span', '', x); s.style.setProperty('--i', i); return i ? [' ', s] : [s]; }));
+    n.style.setProperty('--n', w.length);
+  });
+  $$('.rise, .step h3').forEach(n => {
+    const w = n.textContent.trim().split(/[ \n]+/);
+    n.replaceChildren(...w.flatMap((x, i) => { const o = el('span', 'w'), s = el('span', '', x); s.style.setProperty('--i', i); o.append(s); return i ? [' ', o] : [o]; }));
   });
 }
-function fillScan() {
-  const ex = EXAMPLES.find(e => e.label === 'ai') || EXAMPLES[0];
-  if (!ex) return;
-  $('#scan-text').textContent = ex.text;
-  const r = predictLocal(ex.text.slice(0, INFO.max_chars));
-  if (r.error) return;
-  $('.scene-scan').dataset.verdict = r.label;
-  $('#sr-tfidf').style.width = '0%';
-  $('#sr-metrics').style.width = r.ai_score * 100 + '%';
-  $('#sr-verdict').textContent = VERDICT[r.label];
+const steps = $$('.step'), rail = $$('.story-rail i'), header = $('.site-header'), nav = $$('.nav a');
+const NAV_OF = { check: '#check', result: '#check', read: '#how', pair: '#how', hist: '#how', corpus: '#how', scale: '#how', letters: '#how', day: '#model' };
+let lastY = scrollY, queued = false, sceneTone = 'night', solid = false;
+function setTone() {                                          // тақырып түсі: сахнаға немесе ашық бөлімге қарай
+  const t = solid ? 'day' : sceneTone;
+  if (root.dataset.tone !== t) { root.dataset.tone = t; $('meta[name="theme-color"]').content = t === 'day' ? '#e3ebf0' : '#0b1330'; }
 }
-
-const SENTENCES = ['Қазақ тілінде жазылған мәтінді тексеру үшін кемінде отыз сөз қажет.',
-  'Әдеби шығармалар мен ресми құжаттардың стилі бір-бірінен өзгеше болады.',
-  'Ұзын әрі тұтас үзінді модельге сенімдірек баға беруге көмектеседі.'];
-const KK = /[әғқңөұүһіӘҒҚҢӨҰҮҺІ]/;
-const typing = { scene: $('.scene-typing'), out: $('#typed'), done: $('.typed-done'), timer: 0, idx: 0, pos: 0, active: false };
-function typeStep() {
-  if (!typing.active) return;
-  const s = SENTENCES[typing.idx];
-  if (typing.pos < s.length) {
-    const ch = s[typing.pos++];
-    typing.out.append(KK.test(ch) ? el('span', 'kk', ch) : document.createTextNode(ch));
-    typing.timer = setTimeout(typeStep, 34 + Math.random() * 46);
-  } else {
-    typing.done.classList.add('show');
-    typing.timer = setTimeout(() => {
-      typing.idx = (typing.idx + 1) % SENTENCES.length; typing.pos = 0;
-      typing.out.textContent = ''; typing.done.classList.remove('show');
-      typeStep();
-    }, 2600);
-  }
+function paint() {
+  queued = false;
+  const y = scrollY, ih = innerHeight;
+  if (Math.abs(y - lastY) > 6) { header.classList.toggle('away', y > lastY && y > ih * .5); lastY = y; }
+  header.classList.toggle('scrolled', y > ih * .5);
+  $$('.lit').forEach(n => {
+    const r = n.getBoundingClientRect();
+    if (r.bottom > -50 && r.top < ih + 50) n.style.setProperty('--k', reduced ? 1 : clamp((ih * .86 - r.top) / (ih * .42 + r.height * .7)).toFixed(3));
+  });
+  const t = $('.traits').getBoundingClientRect(), model = $('#model').getBoundingClientRect();
+  $('.traits-grid').style.setProperty('--o', reduced || !NUR.available ? 1 : clamp(1 - (-t.top - ih * .62) / (ih * .28)).toFixed(3));
+  solid = (NUR.available ? $('.model-body').getBoundingClientRect().top : model.top) < 60 && model.bottom > 60;
+  header.classList.toggle('solid', solid);
+  setTone();
+  if (!NUR.available) return;
+  const { stops, raw } = NUR.progress, at = raw - stops.indexOf('read');
+  steps.forEach((s, i) => { s.classList.toggle('on', Math.abs(at - i) < .4); s.classList.toggle('past', at - i >= .4); });
+  rail.forEach((r, i) => r.style.setProperty('--f', clamp(at - i + .5).toFixed(3)));
+  const here = NAV_OF[stops[Math.round(raw)]];
+  nav.forEach(a => here === a.getAttribute('href') ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
 }
-function setTyping(on) {
-  if (on === typing.active) return;
-  typing.active = on;
-  clearTimeout(typing.timer);
-  if (on) typeStep();
-}
-
-const deckCards = $$('.deck-card');
-let deckOrder = deckCards.map((_, i) => i);
-function layoutDeck() { deckOrder.forEach((c, pos) => { deckCards[c].dataset.pos = pos; }); }
-function deckStep() {
-  const top = deckOrder[0];
-  deckCards[top].dataset.pos = 'out';
-  setTimeout(() => { deckOrder = [...deckOrder.slice(1), top]; layoutDeck(); }, 450);
-}
-const SCALE = [[0.14, 'human', 'Адамға көбірек ұқсайды'], [0.5, 'uncertain', 'Бірмәнді емес'], [0.86, 'ai', 'AI-ға көбірек ұқсайды']];
-let scaleIdx = 0;
-function scaleStep() {
-  scaleIdx = (scaleIdx + 1) % SCALE.length;
-  const [v, zone, label] = SCALE[scaleIdx];
-  $('.scale-pin').style.setProperty('--pos', v * 100 + '%');
-  $('.scale-bubble').textContent = Math.round(v * 100) + '%';
-  $('.scale-verdict').dataset.zone = zone;
-  $('.scale-verdict').textContent = label;
-}
-const loops = new Map([[$('.scene-deck'), deckStep], [$('.scene-scale'), scaleStep]]);
-const loopTimers = new Map();
-
-// ── Көріну бақылаушылары: анимация тек экранда ойнайды ──
-const sceneObserver = new IntersectionObserver(entries => entries.forEach(en => {
-  const s = en.target, on = en.isIntersecting && !reduced;
-  s.classList.toggle('in-view', on);
-  if (s === typing.scene) setTyping(on);
-  if (loops.has(s)) {
-    clearInterval(loopTimers.get(s));
-    if (on) loopTimers.set(s, setInterval(loops.get(s), 2600));
-  }
-}), { threshold: 0.25 });
-const revealObserver = new IntersectionObserver(entries => entries.forEach(en => {
+const queue = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
+addEventListener('scroll', queue, { passive: true });
+addEventListener('resize', queue);
+document.addEventListener('pointermove', e => {               // батырмадағы жарық тінтуірге ереді
+  const b = e.target.closest && e.target.closest('.btn');
+  if (!b) return;
+  const r = b.getBoundingClientRect();
+  b.style.setProperty('--mx', e.clientX - r.left + 'px');
+  b.style.setProperty('--my', e.clientY - r.top + 'px');
+}, { passive: true });
+const counted = new IntersectionObserver(list => list.forEach(en => {
   if (!en.isIntersecting) return;
-  en.target.classList.add('in');
-  en.target.querySelectorAll('[data-count]').forEach(n => { const v = parseFloat(n.dataset.value); if (Number.isFinite(v)) countUp(n, v, pct, 1000); });
-  revealObserver.unobserve(en.target);
-}), { threshold: 0.15 });
-function observeAll() {
-  $$('[data-cycle]').forEach(s => sceneObserver.observe(s));
-  $$('.reveal:not(.in)').forEach(r => reduced ? r.classList.add('in') : revealObserver.observe(r));
-}
+  counted.unobserve(en.target);
+  const v = parseFloat(en.target.dataset.value);
+  if (Number.isFinite(v)) countUp(en.target, v, pct, 1300);
+}), { threshold: .6 });
 
 // ── Іске қосу ──
 (async () => {
-  fillMarquee();
-  layoutDeck();
-  const [info, ex] = await Promise.all([getJSON('api/info', 'data/info.json'), getJSON('api/examples', 'data/examples.json')]);
+  splitText();
+  const [info, ex, texts] = await Promise.all([getJSON('api/info', 'data/info.json'), getJSON('api/examples', 'data/examples.json'), getJSON('data/stele.json')]);
   if (info) INFO = { ...MOCK_INFO, ...info };
   EXAMPLES = (ex && ex.examples) || [];
   $$('[data-example]').forEach(b => { b.disabled = !EXAMPLES.some(e => e.label === b.dataset.example); });
   fillInfo();
-  fillScan();
   updateCounter();
-  if (reduced) { typing.out.textContent = SENTENCES[0]; typing.done.classList.add('show'); }
-  observeAll();
+  $$('[data-count]').forEach(n => counted.observe(n));
+  let ok = false;
+  if (texts && INFO.test_points) {
+    try {
+      ok = await NUR.init({ canvas: $('#world'), labels: $('#annos'), human: { ...texts.human, sentences: sentences(texts.human.text) }, ai: { ...texts.ai, sentences: sentences(texts.ai.text) },
+        points: INFO.test_points, splits: INFO.split_labels, onTone: t => { sceneTone = t; setTone(); } });
+    } catch (e) { console.error(e); }
+  }
+  root.classList.add(ok ? 'gl' : 'no-gl');
+  if (reduced) root.classList.add('still');
+  if (text.value) feedStone(0);                               // бет қайта ашылғанда қалған мәтін
+  if (location.hash.length > 1) { const t = document.querySelector(location.hash); if (t) go(t); }
+  NUR.refresh();
+  paint();
 })();
 })();
