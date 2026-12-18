@@ -5,3 +5,4 @@ roBertoX/
 __pycache__/
 *.pyc
 node_modules/
+static/img/

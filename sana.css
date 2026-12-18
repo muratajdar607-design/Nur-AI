@@ -94,11 +94,6 @@ main, .site-footer { position: relative; z-index: 2; }
 .site-header.solid::before { inset: 0; background: rgba(227, 235, 240, .96); box-shadow: 0 1px 0 var(--line); opacity: 1; }
 html[data-tone="day"] .site-header.scrolled:not(.solid)::before { opacity: 0; }
 .brand { display: inline-flex; align-items: center; gap: 12px; }
-.brand-mark { position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: var(--ink); animation: disc-spin 6s linear infinite; }
-.brand-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.brand-mark::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; pointer-events: none; }
-.brand:hover .brand-mark { animation-duration: 2s; }
-@keyframes disc-spin { to { transform: rotate(360deg); } }
 .brand-name { font-weight: 800; font-size: 30px; line-height: 1; letter-spacing: -.6px; white-space: nowrap; }
 .nav { display: flex; gap: 28px; margin-left: auto; font-size: 15px; font-weight: 500; }
 .nav a { position: relative; padding: 12px 0; color: var(--fg-2); transition: color .2s; white-space: nowrap; }
@@ -294,7 +289,7 @@ html[data-tone="day"] .site-header.scrolled:not(.solid)::before { opacity: 0; }
 .site-footer { min-height: 100vh; min-height: 100svh; display: flex; align-items: flex-end; padding: 0 var(--pad) 34px; color: var(--snow); }
 .footer-row { width: 100%; display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 18px 44px; align-items: center; padding-top: 22px; border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.5; color: var(--fg-2); }
 .footer-row .brand { color: var(--fg); }
-.brand-small .brand-mark { width: 34px; height: 34px; } .brand-small .brand-name { font-size: 22px; }
+.brand-small .brand-name { font-size: 22px; }
 
 /* ── Кіші экрандар ── */
 @media (max-width: 1180px) {
@@ -329,7 +324,7 @@ html[data-tone="day"] .site-header.scrolled:not(.solid)::before { opacity: 0; }
 }
 @media (max-width: 640px) {
   .site-header { height: 64px; gap: 12px; }
-  .brand-mark { width: 40px; height: 40px; } .brand-name { font-size: 25px; }
+.brand-name { font-size: 25px; }
   .btn-small { height: 44px; padding: 0 14px; font-size: 14.5px; }
   .hero-stats { gap: 10px 24px; } .hero-stats dt { font-size: 13px; } .hero-stats dd { font-size: 21px; }
   .sheet-top, .sheet-body, .sheet-bottom { padding-left: 18px; } .sheet-body { padding-right: 18px; }
